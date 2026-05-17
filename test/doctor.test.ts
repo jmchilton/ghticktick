@@ -29,6 +29,19 @@ describe('runDoctor', () => {
     expect(checksOk(checks)).toBe(true);
   });
 
+  it('warns (not fails) on TickTick/doc-root before setup; research dir is created 0700', async () => {
+    const t = await withTempConfigDir();
+    cleanup = t.cleanup;
+    const checks = await runDoctor({
+      getGithubToken: async () => 'tok',
+      probeNotifications: async () => 200,
+    });
+    expect(find(checks, 'ticktick-token').status).toBe('warn'); // not configured yet
+    expect(find(checks, 'research-dir').status).toBe('pass'); // created 0700
+    expect(find(checks, 'site-doc-root').status).toBe('warn'); // /var/www absent on dev
+    expect(checksOk(checks)).toBe(true); // warnings are not failures
+  });
+
   it('fails with the gh refresh instruction on 403', async () => {
     const t = await withTempConfigDir();
     cleanup = t.cleanup;

@@ -9,6 +9,7 @@ import { syncTickTick, type TickTickSyncSummary } from '../pipeline/ticktick-syn
 import { makeTickTickClient } from '../ticktick/client.js';
 import { loadTickTickToken, isTokenExpiringSoon, tokenExpiryDate } from '../ticktick/auth.js';
 import { renderSite } from '../site/render.js';
+import { buildPending, type PendingSummary } from '../pipeline/pending.js';
 import { log } from '../log.js';
 
 export interface SyncOptions {
@@ -49,6 +50,7 @@ export async function runSync(opts: SyncOptions): Promise<number> {
   let ingest: IngestSummary;
   let branches: BranchTrackSummary;
   let ticktick: TickTickSyncSummary | null = null;
+  let pending: PendingSummary | null = null;
   try {
     ingest = await ingestPings({
       db,
@@ -102,12 +104,15 @@ export async function runSync(opts: SyncOptions): Promise<number> {
     } catch (err) {
       log.warn(`site render failed (non-fatal; next sync retries): ${String(err)}`);
     }
+
+    // OpenClaw worklist (plan §4.2 step 9) — captured before the DB closes.
+    pending = buildPending(db);
   } finally {
     db.close();
   }
 
   if (opts.json) {
-    log.line(JSON.stringify({ ingest, branches, ticktick }));
+    log.line(JSON.stringify({ ingest, branches, ticktick, pending }));
   } else {
     log.line(
       `notifications=${ingest.notificationsStatus} created=${ingest.created} ` +

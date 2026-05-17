@@ -2,7 +2,7 @@
 
 Derived from `docs/requirements.md` (interview-final, no open MVP requirement questions) + background research (`ticktick-api.md`, `openclaw.md`). This is the implementation/sequencing doc requirements §intro defers to.
 
-Status: **in-build. Phases 0–4 implemented (red-to-green, 95 tests green); Phase 5 remaining.** Decisions §8 (Q1–Q16). Consistent with `requirements.md` incl. the §1 *Accepted limitation* (no divergence).
+Status: **MVP complete. Phases 0–5 implemented (red-to-green, 103 tests green).** Decisions §8 (Q1–Q16). Consistent with `requirements.md` incl. the §1 *Accepted limitation* (no divergence).
 
 ---
 
@@ -137,14 +137,14 @@ Auth-code: spin a one-shot `http://127.0.0.1:<port>/callback` listener; open con
 
 Each phase: write failing tests first, implement to green, run new tests, full suite (small repo) before commit. Phase 1 is the data-integrity priority.
 
-Progress: Phases 0–3 ✅ · Phase 4 ✅ · Phase 5 ⬜.
+Progress: Phases 0–3 ✅ · Phase 4 ✅ · Phase 5 ✅ — MVP complete (103 tests).
 
 - **Phase 0 ✅ — Scaffold.** pnpm/TS/vitest/eslint; `bin/ghtt`; config+paths w/ 0700/0600; DB open+migrate; domain types; `github_thread_key`; `ghtt doctor` skeleton + GitHub-scope probe. Tests: config defaults, perms, migrate, doctor 200/403.
 - **Phase 1 ✅ — GitHub ingest + public filter + pings (no TickTick/site).** Octokit-from-`gh`; notifications (ETag/304/since/7d-seed); search reconcile (`mentions:@me`, windowed); thread fetch (mention pin + reply detect + `node_id` keying incl. search-only items); **public-filter chokepoint**; ping upsert/reopen for `reason=mention` (schema/`reason` column accommodates `review_requested`/`assign` but no pipeline — Q9); resolve-by-reply; visibility-flip purge. Tests: adversarial private-drop (notifications + flip→purge SQLite/site; events path not defensively filtered by decision — requirements §6), idempotency (2× sync, reopen, reply-resolve), search-only-item keying.
 - **Phase 2 ✅ — TickTick.** `ghtt auth ticktick` (listener, body/Basic fallback, expiry warn); client (host set, throttle); project resolve/auto-create; idempotent task upsert/reopen; completion poll → `handled(ticktick)`. Tests: mocked client, idempotency, project auto-create, reopen.
 - **Phase 3 ✅ — Branches + CI step-1 + verdict intake.** events→branches; PR detection; check/status aggregation; pre-PR end conditions; `ghtt ci-verdict`; real→spawn-ping (idempotent), noise→muted. Tests: aggregation states (pending/concluded/failure), verdict→ping idempotency, noise no-task.
 - **Phase 4 ✅ — Static site + research + enrich.** Built in two slices. _Slice 1:_ `site/` renderer — `markdown-it` (`html:false`), `research-paths` (slug/URL single source), escaped hand-rolled templates, **two-rename atomic publish**; dashboard sections open / branch+CI (incl. muted-noise reasoning) / recently-resolved (window = `resolvedWindowDays`, default 14). _Slice 2:_ `ghtt enrich <id>` — markdown via **stdin** (no LLM in ghtt; OpenClaw pipes content), canonical md + `research_doc` upsert + TT body relink, idempotent on ping_id; re-renders site; wired `renderSite` into `sync` (non-fatal). Integration fix: `ticktick-sync` now always rebuilds the body with the stored research URL (else a later sync clobbers enrich's relink). Tests: 3-section render, md→html safety, HTML-injection escaping, **atomic stale-file replacement**, enrich idempotency, relink-survives-sync.
-- **Phase 5 ⬜ — OpenClaw wiring + glue.** `sync --json` / `ghtt pending --json`; `ghtt resolve <id>`; full `doctor`; ship `openclaw cron add` one-liner + agent-prompt template (must specify enrich-markdown-on-stdin) + nginx/runbook docs; end-to-end fixture run; full suite green; README.
+- **Phase 5 ✅ — OpenClaw wiring + glue.** Shared `buildPending` worklist (enrich candidates = open pings w/o research doc; verdict candidates = concluded-failure branches w/o verdict) folded into `sync --json` and re-queryable via `ghtt pending [--json]`; `ghtt resolve <id>` (manual handled, SQLite-only); full `doctor` (+ TickTick token/expiry, research-dir 0700, doc-root writability — warns, never fails, on pre-deploy absences); `docs/openclaw-runbook.md` (cron one-liner, agent-prompt template specifying **enrich-markdown-on-stdin**, nginx block, doc-root provisioning) + `README.md`; end-to-end fixture test (ingest→branch→TickTick→site→pending, privacy + idempotency). Full suite green.
 
 ---
 

@@ -3,13 +3,10 @@ import { runSync } from './commands/sync.js';
 import { runAuthTickTick } from './commands/auth-ticktick.js';
 import { runCiVerdict } from './commands/ci-verdict.js';
 import { runEnrich } from './commands/enrich.js';
+import { runPending } from './commands/pending.js';
+import { runResolve } from './commands/resolve.js';
 import { getGithubToken, probeNotifications } from './github/probe.js';
 import { log } from './log.js';
-
-const NOT_YET: Record<string, string> = {
-  resolve: 'Phase 5',
-  pending: 'Phase 5',
-};
 
 function printChecks(checks: CheckResult[]): void {
   for (const c of checks) {
@@ -40,10 +37,11 @@ async function main(argv: string[]): Promise<number> {
     case 'enrich': {
       return runEnrich(argv);
     }
-    case 'resolve':
     case 'pending': {
-      log.error(`\`ghtt ${cmd}\` not implemented yet (${NOT_YET[cmd]}).`);
-      return 2;
+      return runPending(argv);
+    }
+    case 'resolve': {
+      return runResolve(argv);
     }
     case undefined:
     case '-h':

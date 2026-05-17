@@ -321,3 +321,15 @@ export function upsertResearchDoc(
 export function listResearchDocs(db: DB): ResearchDocRow[] {
   return db.prepare('SELECT * FROM research_doc ORDER BY ping_id').all() as ResearchDocRow[];
 }
+
+/** Open pings with no research doc yet → OpenClaw enrich worklist (§4.2 step 9). */
+export function listEnrichCandidates(db: DB): PingRow[] {
+  return db
+    .prepare(
+      `SELECT p.* FROM ping p
+        WHERE p.state = 'open'
+          AND NOT EXISTS (SELECT 1 FROM research_doc r WHERE r.ping_id = p.id)
+        ORDER BY p.id`,
+    )
+    .all() as PingRow[];
+}
