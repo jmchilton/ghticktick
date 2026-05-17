@@ -12,6 +12,8 @@ Status: requirements (interview-derived). Not a plan; implementation/sequencing 
 
 This is the privacy/security model that makes a publicly-hosted static dashboard safe. It is a hard constraint, not a feature toggle. Every ingestion path applies the public filter before anything is persisted.
 
+**Accepted limitation — post-ingest visibility flip / repo deletion.** If a repo is *public when first ingested* (so a TickTick task was already created) and *later* flips private, or is deleted/transferred (404 → treated `gone`), `ghtt` purges the SQLite rows and excludes it from the dashboard, but does **not** delete the already-created TickTick task. The task (thread title + GitHub URL of the now-private/gone repo) lingers in the user's private TickTick account. Accepted because: (a) such flips/deletions are not anticipated for in-scope repos; (b) the public dashboard — the asset §1 exists to protect — stays safe regardless, since the SQLite/site purge still runs; (c) residual exposure is confined to the single user's own private TickTick, not anything public. Ingestion-time filtering is unaffected: anything from a repo that is private *at ingest* is still never persisted anywhere. Closing this (adding `deleteTask` + orphan reconciliation) is deferred, not designed-out — revisit if in-scope repos may realistically flip.
+
 ---
 
 ## 2. Goals
@@ -34,7 +36,7 @@ This is the privacy/security model that makes a publicly-hosted static dashboard
 - `review_requested` and `assigned` pings (same pipeline, different `reason`).
 
 **Non-goals / explicitly out**
-- Any private-repo data, ever.
+- Any private-repo data, ever (one scoped exception: a TickTick task created while a repo was public is not deleted if the repo later flips private/gone — see §1 *Accepted limitation*).
 - Multi-user / auth / multi-tenant.
 - GitActionBoard as a runtime dependency (design reference only).
 - Mutating GitHub notification read-state.
@@ -84,7 +86,7 @@ This is the privacy/security model that makes a publicly-hosted static dashboard
 - **Pings — primary**: `GET /notifications` (incremental `since=`, honor `X-Poll-Interval`, ETag/304). Carries `reason` (`mention` MVP; `review_requested`/`assign` design goals). Read-only — we never PATCH notifications read-state; "seen" lives in our SQLite.
 - **Pings — reconcile**: Search API (`mentions:@me`, later `review-requested:@me` / `assignee:@me`) runs **every sync** as backfill for items subscription quirks drop (cheap at the ≥3h cadence, well under the 30 req/min search limit).
 - **Public filter**: drop any notification/issue/PR/branch where the owning repo is private (`repository.private === true`) before persistence. Notifications thread-level → core fetches the thread to (a) pin the actual mention and (b) detect my reply (same fetch reused).
-- **Branches**: seed from my **public** events — `GET /users/{me}/events/public` PushEvents → `(repo, branch)` pushed within the **last 14 days** (configurable). Public events feed is inherently public-only.
+- **Branches**: seed from my **public** events — `GET /users/{me}/events/public` PushEvents → `(repo, branch)` pushed within the **last 14 days** (configurable). The public events feed is inherently public-only, so the branch path relies on that API guarantee and does **not** re-apply the public filter defensively (accepted: the upstream guarantee is the boundary here; flip/deletion of a branch repo is still caught by the §1 *Accepted limitation* purge path).
 - **First-run seed**: notifications cursor seeds from the **last 7 days** on first ever run, then strictly incremental via `since`/ETag.
 
 ## 7. Ping lifecycle
